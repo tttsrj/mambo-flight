@@ -125,6 +125,7 @@
     </div>
     <button id="killBtn" disabled>Emergency stop</button>
     <div id="msg">Put the battery in the Mambo, then tap Connect.</div>
+    <button id="allBtn" hidden>Show all devices</button>
   </div>
   <div class="stickwrap">
     <div class="pad" id="padR" aria-label="Right stick: forward, back and sideways"><div class="knob"></div></div>
@@ -265,14 +266,18 @@ function onData(needsAck, ev) {
   if (needsAck) write("ackCmd", Proto.ack(seq));
 }
 
-async function connect() {
+async function connect(showAll) {
   if (!navigator.bluetooth) return showNoBluetooth();
   try {
-    say("Pick your Mambo in the list…");
-    const device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: "Mambo" }, { namePrefix: "RS_" }, { namePrefix: "Swing" }, { namePrefix: "Maclan" }],
-      optionalServices: [SVC.send, SVC.recv, SVC.ftp, SVC.ftpUpd],
-    });
+    say(showAll ? "Pick Mambo_… (or a device named only with numbers) in the list…" : "Pick your Mambo in the list…");
+    const optionalServices = [SVC.send, SVC.recv, SVC.ftp, SVC.ftpUpd];
+    // Match by name OR by Parrot's Bluetooth manufacturer ID (0x0043), which the Mambo
+    // always broadcasts even when a phone doesn't receive its name.
+    const device = await navigator.bluetooth.requestDevice(showAll
+      ? { acceptAllDevices: true, optionalServices }
+      : { filters: [{ namePrefix: "Mambo" }, { namePrefix: "RS_" }, { namePrefix: "Swing" }, { namePrefix: "Maclan" },
+                    { manufacturerData: [{ companyIdentifier: 0x0043 }] }],
+          optionalServices });
     drone.device = device;
     device.addEventListener("gattserverdisconnected", onDisconnect);
     say("Connecting…");
@@ -298,7 +303,7 @@ async function connect() {
       } catch (e) { console.warn("ftp service", e); }
     }
 
-    drone.connected = true; drone.lowWarned = false;
+    drone.connected = true; drone.lowWarned = false; $("allBtn").hidden = true;
     await write("ack", Proto.simple(CMD.allStates));
     await applyMode();
     setState("landed");
@@ -306,8 +311,18 @@ async function connect() {
     buzz(40);
   } catch (e) {
     console.error(e);
-    if (e.name === "NotFoundError") say("No drone picked. Is its battery in and are its eyes lit?", true);
-    else say(`Couldn't connect (${e.message}). Take the battery out and in again, then retry.`, true);
+    if (e.name === "NotFoundError" && /bluetooth adapter|not available|disabled/i.test(e.message)) {
+      say("Bluetooth is off or blocked. Turn on Bluetooth and Location, and allow Chrome 'Nearby devices'.", true);
+    } else if (e.name === "NotFoundError" && !showAll) {
+      say("Didn't see it in the list? Tap \"Show all devices\" below.", true);
+      $("allBtn").hidden = false;
+    } else if (e.name === "NotFoundError") {
+      say("Nothing picked. Battery in, eyes lit, phone Bluetooth and Location on? Then try again.", true);
+    } else if (e.name === "SecurityError" || e.name === "NotAllowedError") {
+      say(`Bluetooth permission was refused (${e.message}). Allow Chrome 'Nearby devices' and Location.`, true);
+    } else {
+      say(`Couldn't connect (${e.name}: ${e.message}). Take the battery out and in again, then retry.`, true);
+    }
     if (drone.device && drone.device.gatt.connected) drone.device.gatt.disconnect();
   }
   setButtons();
@@ -465,7 +480,8 @@ function browserAdvice() {
 }
 function showNoBluetooth() { $("nobtBody").innerHTML = browserAdvice(); overlay("nobt", true); }
 
-$("connectBtn").onclick = () => { if (drone.connected) { land().then(() => drone.device.gatt.disconnect()); } else connect(); };
+$("connectBtn").onclick = () => { if (drone.connected) { land().then(() => drone.device.gatt.disconnect()); } else connect(false); };
+$("allBtn").onclick = () => connect(true);
 $("flyBtn").onclick = () => (isFlying() ? land() : takeOff());
 $("killBtn").onclick = emergency;
 $("fireBtn").onclick = fire;
