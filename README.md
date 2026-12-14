@@ -4,7 +4,7 @@ Fly a Parrot Mambo minidrone from your phone's browser over Bluetooth: no app st
 
 **Open:** https://tttsrj.github.io/mambo-flight/
 
-- **Android:** open the link in Google Chrome.
+- **Android:** open the link in Google Chrome. (Brave, Samsung Internet and Firefox can't use Bluetooth drones by default.)
 - **iPhone:** install the free **Bluefy** browser from the App Store and open the link in it (Safari can't use Bluetooth).
 - Tip: use "Add to home screen" to get an app icon. It works offline after the first visit.
 

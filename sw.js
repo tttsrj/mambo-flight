@@ -1,5 +1,5 @@
 // Offline support: the app keeps working without internet once opened (Bluetooth doesn't need it).
-const CACHE = "mambo-flight-v2";
+const CACHE = "mambo-flight-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

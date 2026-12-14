@@ -311,7 +311,10 @@ async function connect(showAll) {
     buzz(40);
   } catch (e) {
     console.error(e);
-    if (e.name === "NotFoundError" && /bluetooth adapter|not available|disabled/i.test(e.message)) {
+    if (navigator.brave) {
+      say("Brave blocks Bluetooth for websites. Open this link in Chrome instead.", true);
+      showNoBluetooth();
+    } else if (e.name === "NotFoundError" && /bluetooth adapter|not available|disabled/i.test(e.message)) {
       say("Bluetooth is off or blocked. Turn on Bluetooth and Location, and allow Chrome 'Nearby devices'.", true);
     } else if (e.name === "NotFoundError" && !showAll) {
       say("Didn't see it in the list? Tap \"Show all devices\" below.", true);
@@ -473,6 +476,8 @@ const overlay = (id, show) => $(id).classList.toggle("show", show);
 function browserAdvice() {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (navigator.brave) return "<p><b>You're using Brave:</b> it switches off Bluetooth for websites, so the drone list never opens. Open this link in <b>Google Chrome</b> instead" +
+    (ios ? " (on iPhone: the free <b>Bluefy</b> app)." : ", or in Brave go to <b>brave://flags</b>, enable <b>Web Bluetooth API</b> and restart Brave.") + "</p>";
   if (navigator.bluetooth) return "";
   if (ios) return "<p><b>On iPhone:</b> Safari can't talk to Bluetooth drones. Install the free <b>Bluefy</b> app from the App Store, then open this same link inside Bluefy.</p>";
   if (/Android/.test(ua)) return "<p><b>On Android:</b> open this link in <b>Google Chrome</b>. Other browsers can't talk to Bluetooth drones.</p>";
@@ -510,7 +515,7 @@ wake();
 try { const m = localStorage.getItem("mambo.mode"); if (m && MODES[m]) $("mode").value = m; } catch (e) {}
 $("browserNote").innerHTML = browserAdvice() || "<b>All set:</b> this browser can talk to the Mambo over Bluetooth.";
 let seen = false; try { seen = localStorage.getItem("mambo.seenHelp") === "1"; } catch (e) {}
-if (!seen) overlay("help", true); else if (!navigator.bluetooth) showNoBluetooth();
+if (!seen) overlay("help", true); else if (!navigator.bluetooth || navigator.brave) showNoBluetooth();
 makeStick("padL", "L"); makeStick("padR", "R");
 startLoop(); setButtons();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
