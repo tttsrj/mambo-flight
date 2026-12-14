@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1726">
+<meta name="description" content="Fly a Parrot Mambo drone from your phone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mambo Flight</title>
+<style>
+  :root {
+    --bg: #0f1726; --panel: #18233a; --panel2: #1f2c47; --line: #2c3b5a; --text: #e8edf6; --muted: #8b98b3;
+    --gold: #d4a72c; --green: #3ccf8e; --red: #e5484d; --blue: #4c8dff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden;
+    touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+  .brand { font-weight: 700; letter-spacing: .4px; margin-right: auto; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .brand img { width: 26px; height: 26px; }
+  .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .pill b { color: var(--text); font-weight: 600; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 12px;
+    padding: 10px 14px; font-size: 15px; font-weight: 600; touch-action: manipulation; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  .icon-btn { width: 40px; height: 40px; padding: 0; font-size: 18px; }
+  #connectBtn { background: var(--blue); border-color: var(--blue); }
+  #connectBtn.on { background: var(--panel); border-color: var(--line); }
+  #flyBtn { font-size: 18px; padding: 14px 22px; min-width: 150px; }
+  #flyBtn.takeoff { background: var(--green); border-color: var(--green); color: #06281a; }
+  #flyBtn.land { background: var(--gold); border-color: var(--gold); color: #2b1f00; }
+  .row { display: flex; gap: 8px; justify-content: center; }
+  .flips button { width: 46px; padding: 9px 0; font-size: 17px; }
+  .flips span { font-size: 12px; color: var(--muted); align-self: center; margin-right: 2px; }
+  #fireBtn.hot, #clawBtn.hot { border-color: var(--gold); color: var(--gold); }
+  #killBtn { background: transparent; border-color: var(--red); color: var(--red); font-size: 13px; padding: 8px 12px; }
+  #killBtn.armed { background: var(--red); color: #fff; }
+  select { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 14px; }
+  main { flex: 1; display: flex; align-items: center; justify-content: space-around; gap: 12px; padding: 4px 12px 12px; min-height: 0; }
+  .stickwrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .pad { position: relative; width: min(38vw, 58vh, 300px); aspect-ratio: 1; border-radius: 50%;
+    background: var(--panel); border: 2px solid var(--line); touch-action: none; }
+  .pad::before, .pad::after { content: ""; position: absolute; background: var(--line); }
+  .pad::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
+  .pad::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+  .knob { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; border-radius: 50%;
+    background: var(--gold); transform: translate(-50%, -50%); box-shadow: 0 0 0 4px rgba(212,167,44,.18); pointer-events: none; }
+  .label { font-size: 12px; color: var(--muted); text-align: center; }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 230px; text-align: center; }
+  #msg { font-size: 13px; color: var(--muted); min-height: 2.6em; line-height: 1.3; }
+  #msg.err { color: var(--red); }
+  #msg.ok { color: var(--green); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(6,10,18,.82); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; touch-action: auto; }
+  .overlay.show { display: flex; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; max-width: 520px; width: 100%;
+    max-height: 100%; overflow-y: auto; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+  .card h2 { margin: 0 0 6px; font-size: 20px; }
+  .card p { margin: 6px 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .card ol { margin: 10px 0; padding-left: 22px; font-size: 15px; line-height: 1.55; }
+  .card li { margin: 4px 0; }
+  .card .note { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .card .note b { color: var(--text); }
+  .card .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .card .primary { background: var(--blue); border-color: var(--blue); }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; font-size: 15px; }
+
+  @media (orientation: portrait) {
+    main { flex-direction: column; justify-content: space-evenly; }
+    main { gap: 6px; padding-bottom: 8px; }
+    .pad { width: min(58vw, 24vh, 260px); }
+    .center { order: -1; max-width: none; gap: 8px; }
+    #msg { min-height: 2.4em; }
+    .hide-portrait { display: none; }
+  }
+  @media (orientation: portrait) and (max-height: 720px) {
+    .pad { width: min(54vw, 21vh, 220px); }
+    #flyBtn { padding: 10px 18px; font-size: 16px; }
+    .flips button { padding: 7px 0; }
+    .row button { padding: 8px 12px; }
+    #msg { font-size: 12px; min-height: 2.2em; }
+  }
+  @media (max-height: 420px) and (orientation: landscape) {
+    header { padding: 6px 10px; }
+    .center { gap: 7px; }
+    #flyBtn { padding: 11px 18px; }
+    #msg { min-height: 2.4em; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><img src="icon.svg" alt="">Mambo Flight</span>
+  <span class="pill">🔋 <b id="batt">–</b></span>
+  <span class="pill hide-portrait"><b id="state">Not connected</b></span>
+  <button class="icon-btn" id="setBtn" aria-label="Settings">⚙</button>
+  <button class="icon-btn" id="helpBtn" aria-label="Help">?</button>
+  <button id="connectBtn">Connect</button>
+</header>
+<main>
+  <div class="stickwrap">
+    <div class="pad" id="padL" aria-label="Left stick: up, down and rotate"><div class="knob"></div></div>
+    <div class="label">Up / down · turn</div>
+  </div>
+  <div class="center">
+    <button id="flyBtn" class="takeoff" disabled>Take off</button>
+    <div class="row flips">
+      <span>Flip</span>
+      <button data-flip="front" disabled aria-label="Flip forward">▲</button>
+      <button data-flip="back" disabled aria-label="Flip backward">▼</button>
+      <button data-flip="left" disabled aria-label="Flip left">◀</button>
+      <button data-flip="right" disabled aria-label="Flip right">▶</button>
+    </div>
+    <div class="row">
+      <button id="fireBtn" disabled>Fire</button>
+      <button id="clawBtn" disabled>Close claw</button>
+    </div>
+    <button id="killBtn" disabled>Emergency stop</button>
+    <div id="msg">Put the battery in the Mambo, then tap Connect.</div>
+  </div>
+  <div class="stickwrap">
+    <div class="pad" id="padR" aria-label="Right stick: forward, back and sideways"><div class="knob"></div></div>
+    <div class="label">Forward / back · sideways</div>
+  </div>
+</main>
+
+<!-- First-run guide -->
+<div class="overlay" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="card">
+    <h2 id="helpTitle">Ready to fly? 🚁</h2>
+    <ol>
+      <li><b>Slide the battery into the Mambo</b> and put it on a flat floor. Wait for its eyes to turn green.</li>
+      <li>Tap <b>Connect</b> (top right) and pick <b>Mambo_…</b> from the list.</li>
+      <li>Tap <b>Take off</b>. It rises and hovers by itself.</li>
+      <li><b>Left stick:</b> up/down and turn. <b>Right stick:</b> fly forward, back and sideways. Let go and it stops and hovers.</li>
+      <li>Tap <b>Land</b> when you're done, then pull the battery out.</li>
+    </ol>
+    <div class="note">
+      <b>Tips:</b> fly indoors in a big room, over a patterned floor (carpet, wood, tiles) with good light. Keep hair, pets and faces away.
+      Flips need about 1.5 m of height. If something goes wrong, tap <b>Emergency stop</b> twice: the motors cut and it drops.
+    </div>
+    <div class="note" id="browserNote"></div>
+    <div class="actions">
+      <button class="primary" id="helpClose">Let's fly</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="card">
+    <h2 id="setTitle">Settings</h2>
+    <div class="settings-row">
+      <label for="mode">Speed</label>
+      <select id="mode">
+        <option value="gentle" selected>Beginner</option>
+        <option value="normal">Normal</option>
+        <option value="sport">Sport</option>
+      </select>
+    </div>
+    <p>Start with Beginner. Sport is fast: use small stick movements.</p>
+    <div class="settings-row">
+      <span>Drifts by itself?</span>
+      <button id="trimBtn" disabled>Flat trim</button>
+    </div>
+    <p>Flat trim only works on the ground: put it on a level surface first.</p>
+    <div class="settings-row">
+      <span>Full screen</span>
+      <button id="fsBtn">Go full screen</button>
+    </div>
+    <div class="actions"><button class="primary" id="setClose">Done</button></div>
+  </div>
+</div>
+
+<!-- Unsupported browser -->
+<div class="overlay" id="nobt" role="dialog" aria-modal="true" aria-labelledby="nobtTitle">
+  <div class="card">
+    <h2 id="nobtTitle">One more step</h2>
+    <div id="nobtBody"></div>
+    <div class="actions"><button id="nobtClose">Look around anyway</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------- Parrot Minidrone BLE protocol (ported from pyparrot, checked byte-for-byte) ----------
+const U = s => `9a66${s}-0800-9191-11e4-012d1540cb8e`;
+const SVC = { send: U("fa00"), recv: U("fb00"), ftp: U("fd21"), ftpUpd: U("fd51") };
+const CMD = {
+  flatTrim: [2, 0, 0], takeOff: [2, 0, 1], pcmd: [2, 0, 2], land: [2, 0, 3], emergency: [2, 0, 4],
+  allStates: [0, 4, 0], maxTilt: [2, 8, 1], maxVSpeed: [2, 1, 0], maxRot: [2, 1, 1],
+  flip: [2, 4, 0], claw: [2, 16, 1], gun: [2, 16, 2],
+};
+const FLIPS = { front: 0, back: 1, right: 2, left: 3 };
+const FLY_STATES = ["landed", "takingoff", "hovering", "flying", "landing", "emergency", "rolling", "init"];
+const STATE_WORDS = { landed: "On the ground", takingoff: "Taking off", hovering: "Hovering", flying: "Flying",
+  landing: "Landing", emergency: "Motors stopped", rolling: "Rolling", init: "Starting up", disconnected: "Not connected" };
+const MODES = {
+  gentle: { stick: 60, tilt: 10, vspeed: 0.7, rot: 120 },
+  normal: { stick: 100, tilt: 18, vspeed: 1.2, rot: 200 },
+  sport:  { stick: 100, tilt: 25, vspeed: 2.0, rot: 300 },
+};
+
+const Proto = {
+  counters: { noAck: 0, ack: 0, high: 0, ackCmd: 0 },
+  next(k) { this.counters[k] = (this.counters[k] + 1) % 256; return this.counters[k]; },
+  header(type, seq, c, extra) {          // <BBBBH  type, seq, project, class, command(u16)
+    const b = new DataView(new ArrayBuffer(6 + extra));
+    b.setUint8(0, type); b.setUint8(1, seq); b.setUint8(2, c[0]); b.setUint8(3, c[1]); b.setUint16(4, c[2], true);
+    return b;
+  },
+  pcmd(roll, pitch, yaw, vert) {          // flag 0 = hold position (optical flow), 1 = use roll/pitch
+    const b = this.header(2, this.next("noAck"), CMD.pcmd, 9);
+    b.setUint8(6, (roll || pitch) ? 1 : 0);
+    b.setInt8(7, roll); b.setInt8(8, pitch); b.setInt8(9, yaw); b.setInt8(10, vert);
+    b.setUint32(11, 0, true);
+    return b.buffer;
+  },
+  simple(c) { return this.header(4, this.next("ack"), c, 0).buffer; },
+  emergency() { return this.header(4, this.next("high"), CMD.emergency, 0).buffer; },
+  float(c, v) { const b = this.header(4, this.next("ack"), c, 4); b.setFloat32(6, v, true); return b.buffer; },
+  enumCmd(c, v) { const b = this.header(4, this.next("ack"), c, 4); b.setUint32(6, v, true); return b.buffer; },
+  ack(seq) { return new Uint8Array([1, this.next("ackCmd"), seq]).buffer; },
+  accessory(c, id, action) {
+    const b = this.header(4, this.next("ack"), c, 5);
+    b.setUint8(6, id); b.setUint32(7, action, true);
+    return b.buffer;
+  },
+};
+
+// ---------- Connection ----------
+const drone = { device: null, ch: {}, queue: Promise.resolve(), connected: false, battery: null,
+  state: "disconnected", gunId: 0, clawId: 0, accessory: null, clawClosed: false, lowWarned: false };
+
+function write(name, buf) {
+  const c = drone.ch[name];
+  if (!c) return Promise.resolve();
+  drone.queue = drone.queue.then(() => {
+    const p = c.properties.writeWithoutResponse && c.writeValueWithoutResponse
+      ? c.writeValueWithoutResponse(buf) : c.writeValue(buf);
+    return p.catch(e => console.warn("write failed", name, e));
+  });
+  return drone.queue;
+}
+
+function onData(needsAck, ev) {
+  const d = ev.target.value;
+  if (d.byteLength < 2) return;
+  const seq = d.getUint8(1);
+  if (d.byteLength >= 6) {
+    const proj = d.getUint8(2), cls = d.getUint8(3), cmd = d.getUint16(4, true);
+    if (proj === 0 && cls === 5 && cmd === 1 && d.byteLength >= 7) setBattery(d.getUint8(6));
+    if (proj === 2 && cls === 3 && cmd === 1 && d.byteLength >= 10) setState(FLY_STATES[d.getInt32(6, true)] || "unknown");
+    if (proj === 2 && cls === 15 && cmd === 1 && d.byteLength >= 7) { drone.clawId = d.getUint8(6); setAccessory("Grabber"); }
+    if (proj === 2 && cls === 15 && cmd === 2 && d.byteLength >= 7) { drone.gunId = d.getUint8(6); setAccessory("Cannon"); }
+  }
+  if (needsAck) write("ackCmd", Proto.ack(seq));
+}
+
+async function connect() {
+  if (!navigator.bluetooth) return showNoBluetooth();
+  try {
+    say("Pick your Mambo in the list…");
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "Mambo" }, { namePrefix: "RS_" }, { namePrefix: "Swing" }, { namePrefix: "Maclan" }],
+      optionalServices: [SVC.send, SVC.recv, SVC.ftp, SVC.ftpUpd],
+    });
+    drone.device = device;
+    device.addEventListener("gattserverdisconnected", onDisconnect);
+    say("Connecting…");
+    const gatt = await device.gatt.connect();
+    const send = await gatt.getPrimaryService(SVC.send);
+    const recv = await gatt.getPrimaryService(SVC.recv);
+    drone.ch.noAck = await send.getCharacteristic(U("fa0a"));
+    drone.ch.ack = await send.getCharacteristic(U("fa0b"));
+    drone.ch.high = await send.getCharacteristic(U("fa0c"));
+    drone.ch.ackCmd = await send.getCharacteristic(U("fa1e"));
+
+    say("Almost there…");
+    // The Mambo only listens once notifications are enabled on these channels ("handshake").
+    for (const [id, needsAck] of [["fb0e", true], ["fb0f", false], ["fb1b", false], ["fb1c", false]]) {
+      const c = await recv.getCharacteristic(U(id));
+      c.addEventListener("characteristicvaluechanged", ev => onData(needsAck, ev));
+      await c.startNotifications();
+    }
+    for (const [svc, ids] of [[SVC.ftp, ["fd22", "fd23", "fd24"]], [SVC.ftpUpd, ["fd52", "fd53", "fd54"]]]) {
+      try {
+        const s = await gatt.getPrimaryService(svc);
+        for (const id of ids) { try { await (await s.getCharacteristic(U(id))).startNotifications(); } catch (e) { console.warn(id, e); } }
+      } catch (e) { console.warn("ftp service", e); }
+    }
+
+    drone.connected = true; drone.lowWarned = false;
+    await write("ack", Proto.simple(CMD.allStates));
+    await applyMode();
+    setState("landed");
+    say("Connected! Put it on a flat floor and tap Take off.", "ok");
+    buzz(40);
+  } catch (e) {
+    console.error(e);
+    if (e.name === "NotFoundError") say("No drone picked. Is its battery in and are its eyes lit?", true);
+    else say(`Couldn't connect (${e.message}). Take the battery out and in again, then retry.`, true);
+    if (drone.device && drone.device.gatt.connected) drone.device.gatt.disconnect();
+  }
+  setButtons();
+}
+
+function onDisconnect() {
+  drone.connected = false; drone.ch = {};
+  setState("disconnected"); setBattery(null); setAccessory(null);
+  say("Disconnected. If it won't reconnect, take the battery out and in again.", true);
+  setButtons();
+}
+
+async function applyMode() {
+  const m = MODES[document.getElementById("mode").value];
+  try { localStorage.setItem("mambo.mode", document.getElementById("mode").value); } catch (e) {}
+  if (!drone.connected) return;
+  await write("ack", Proto.float(CMD.maxTilt, m.tilt));
+  await write("ack", Proto.float(CMD.maxVSpeed, m.vspeed));
+  await write("ack", Proto.float(CMD.maxRot, m.rot));
+}
+
+// ---------- Flight actions (never block the sticks) ----------
+const isFlying = () => ["takingoff", "hovering", "flying"].includes(drone.state);
+const isHovering = () => ["hovering", "flying"].includes(drone.state);
+
+async function takeOff() {
+  say("Taking off…"); buzz(30);
+  for (let i = 0; i < 3 && !isFlying(); i++) {
+    await write("ack", Proto.simple(CMD.takeOff));
+    await sleep(1000);
+  }
+  if (!isFlying()) say("It didn't take off. Check the battery and that it's on a flat floor.", true);
+  else say("Flying! Let go of the sticks and it hovers.", "ok");
+}
+
+async function land() {
+  say("Landing…"); buzz(30);
+  for (let i = 0; i < 3 && isFlying(); i++) {
+    await write("ack", Proto.simple(CMD.land));
+    await sleep(1000);
+  }
+}
+
+function flip(dir) {
+  if (!isHovering()) return say("Flips work once it's hovering in the air.", true);
+  write("ack", Proto.enumCmd(CMD.flip, FLIPS[dir]));
+  say(`Flip ${dir === "front" ? "forward" : dir === "back" ? "backward" : dir}!`, "ok"); buzz(25);
+}
+
+let killArmed = 0;
+function emergency() {
+  const btn = document.getElementById("killBtn");
+  if (Date.now() - killArmed > 1500) {      // two taps within 1.5 s, so it can't happen by accident
+    killArmed = Date.now();
+    btn.classList.add("armed"); btn.textContent = "Tap again to stop motors";
+    setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "Emergency stop"; }, 1500);
+    return;
+  }
+  write("high", Proto.emergency());
+  say("Emergency stop: motors off.", true); buzz([60, 40, 60]);
+}
+
+// ---------- Joysticks ----------
+const sticks = { L: { x: 0, y: 0 }, R: { x: 0, y: 0 } };
+function makeStick(padId, key) {
+  const pad = document.getElementById(padId), knob = pad.querySelector(".knob");
+  let pid = null;
+  const move = e => {
+    const r = pad.getBoundingClientRect(), rad = r.width / 2;
+    let dx = (e.clientX - r.left - rad) / (rad * 0.8), dy = (e.clientY - r.top - rad) / (rad * 0.8);
+    const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+    sticks[key] = { x: dx, y: -dy };
+    knob.style.left = `${50 + dx * 40}%`; knob.style.top = `${50 + dy * 40}%`;
+  };
+  const end = e => {
+    if (e.pointerId !== pid) return;
+    pid = null; sticks[key] = { x: 0, y: 0 };
+    knob.style.left = "50%"; knob.style.top = "50%";
+  };
+  pad.addEventListener("pointerdown", e => { if (pid !== null) return; pid = e.pointerId; pad.setPointerCapture(pid); move(e); });
+  pad.addEventListener("pointermove", e => { if (e.pointerId === pid) move(e); });
+  pad.addEventListener("pointerup", end);
+  pad.addEventListener("pointercancel", end);
+}
+
+const DEADZONE = 0.06;
+function shape(v, max) {
+  if (Math.abs(v) < DEADZONE) return 0;
+  const s = (Math.abs(v) - DEADZONE) / (1 - DEADZONE);
+  return Math.round(Math.sign(v) * s * max);
+}
+function controls() {
+  const max = MODES[document.getElementById("mode").value].stick;
+  return { roll: shape(sticks.R.x, max), pitch: shape(sticks.R.y, max), yaw: shape(sticks.L.x, max), vert: shape(sticks.L.y, max) };
+}
+
+let loopTimer = null;
+function startLoop() {
+  if (loopTimer) return;
+  loopTimer = setInterval(() => {               // ~30 stick updates per second
+    if (!drone.connected || !isFlying()) return;
+    const c = controls();
+    write("noAck", Proto.pcmd(c.roll, c.pitch, c.yaw, c.vert));
+  }, 33);
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+function say(t, kind) { const m = $("msg"); m.textContent = t; m.className = kind === true ? "err" : kind === "ok" ? "ok" : ""; }
+function setBattery(v) {
+  drone.battery = v;
+  $("batt").textContent = v == null ? "–" : `${v}%`;
+  $("batt").style.color = v != null && v < 20 ? "var(--red)" : "";
+  if (v != null && v < 20 && !drone.lowWarned && drone.connected) {
+    drone.lowWarned = true;
+    say("Battery low: land soon and charge it.", true); buzz([80, 60, 80]);
+  }
+}
+function setAccessory(name) { drone.accessory = name; setButtons(); }
+function fire() { write("ack", Proto.accessory(CMD.gun, drone.gunId, 0)); say("Fire!", "ok"); buzz(20); }
+function toggleClaw() {
+  drone.clawClosed = !drone.clawClosed;
+  write("ack", Proto.accessory(CMD.claw, drone.clawId, drone.clawClosed ? 1 : 0));
+  $("clawBtn").textContent = drone.clawClosed ? "Open claw" : "Close claw";
+  say(drone.clawClosed ? "Claw closing." : "Claw opening.", "ok");
+}
+function setState(s) { drone.state = s; $("state").textContent = STATE_WORDS[s] || s; setButtons(); }
+function setButtons() {
+  const fly = $("flyBtn"), on = drone.connected;
+  fly.disabled = !on;
+  $("killBtn").disabled = !on;
+  $("trimBtn").disabled = !on || isFlying();
+  $("fireBtn").disabled = !on; $("clawBtn").disabled = !on;
+  $("fireBtn").classList.toggle("hot", drone.accessory === "Cannon");
+  $("clawBtn").classList.toggle("hot", drone.accessory === "Grabber");
+  document.querySelectorAll("[data-flip]").forEach(b => { b.disabled = !on || !isHovering(); });
+  const flying = isFlying() || drone.state === "landing";
+  fly.textContent = flying ? "Land" : "Take off";
+  fly.className = flying ? "land" : "takeoff";
+  $("connectBtn").textContent = on ? "Disconnect" : "Connect";
+  $("connectBtn").classList.toggle("on", on);
+}
+
+// Help, settings and browser checks
+const overlay = (id, show) => $(id).classList.toggle("show", show);
+function browserAdvice() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (navigator.bluetooth) return "";
+  if (ios) return "<p><b>On iPhone:</b> Safari can't talk to Bluetooth drones. Install the free <b>Bluefy</b> app from the App Store, then open this same link inside Bluefy.</p>";
+  if (/Android/.test(ua)) return "<p><b>On Android:</b> open this link in <b>Google Chrome</b>. Other browsers can't talk to Bluetooth drones.</p>";
+  return "<p>This browser can't talk to Bluetooth drones. Use <b>Chrome</b> on an Android phone, or the <b>Bluefy</b> app on an iPhone.</p>";
+}
+function showNoBluetooth() { $("nobtBody").innerHTML = browserAdvice(); overlay("nobt", true); }
+
+$("connectBtn").onclick = () => { if (drone.connected) { land().then(() => drone.device.gatt.disconnect()); } else connect(); };
+$("flyBtn").onclick = () => (isFlying() ? land() : takeOff());
+$("killBtn").onclick = emergency;
+$("fireBtn").onclick = fire;
+$("clawBtn").onclick = toggleClaw;
+document.querySelectorAll("[data-flip]").forEach(b => { b.onclick = () => flip(b.dataset.flip); });
+$("trimBtn").onclick = () => { write("ack", Proto.simple(CMD.flatTrim)); say("Flat trim done.", "ok"); };
+$("mode").onchange = applyMode;
+$("helpBtn").onclick = () => overlay("help", true);
+$("helpClose").onclick = () => { overlay("help", false); try { localStorage.setItem("mambo.seenHelp", "1"); } catch (e) {} };
+$("setBtn").onclick = () => overlay("settings", true);
+$("setClose").onclick = () => overlay("settings", false);
+$("nobtClose").onclick = () => overlay("nobt", false);
+$("fsBtn").onclick = async () => {
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape").catch(() => {}); }
+  catch (e) { say("Full screen isn't available in this browser.", true); }
+};
+
+// Failsafe: land if the app is hidden (switched away, screen off).
+document.addEventListener("visibilitychange", () => { if (document.hidden && drone.connected && isFlying()) land(); });
+// Keep the screen awake while flying.
+async function wake() { try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+wake();
+
+// Start-up
+try { const m = localStorage.getItem("mambo.mode"); if (m && MODES[m]) $("mode").value = m; } catch (e) {}
+$("browserNote").innerHTML = browserAdvice() || "<b>All set:</b> this browser can talk to the Mambo over Bluetooth.";
+let seen = false; try { seen = localStorage.getItem("mambo.seenHelp") === "1"; } catch (e) {}
+if (!seen) overlay("help", true); else if (!navigator.bluetooth) showNoBluetooth();
+makeStick("padL", "L"); makeStick("padR", "R");
+startLoop(); setButtons();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+window.__mambo = { Proto, shape, controls, sticks, CMD, FLIPS, setState, drone };   // for testing
+</script>
+</body>
+</html>
